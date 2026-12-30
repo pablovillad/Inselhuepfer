@@ -516,7 +516,7 @@ body.rm .item.pop,body.rm .cfx{animation:none}
 @media (orientation:portrait) and (min-width:700px){.dealP .dwrap{max-height:620px;align-self:flex-start;width:auto}}
 /* v47 start screen */
 .home{position:absolute;inset:0;pointer-events:none;--sl:max(14px,var(--il));--sr:max(14px,var(--ir));--sb:max(14px,var(--ib));--st:max(12px,var(--it))}
-.home button{pointer-events:auto;font:inherit;color:var(--ink);cursor:pointer;border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);background:#fffdf0;font-weight:800;touch-action:manipulation}
+.home button{pointer-events:auto;font:inherit;color:var(--ink);cursor:pointer;border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);background:#fffdf0;font-weight:800}
 .home button:active{transform:translateY(2px);box-shadow:0 2px 0 var(--ink)}
 .home button svg{width:24px;height:24px;flex:0 0 auto}
 .hm-top .plogo{position:absolute;left:var(--sl);top:var(--st);margin:0;text-align:left}
@@ -618,6 +618,8 @@ body.rm .item.pop,body.rm .cfx{animation:none}
 :root{--z:1;--vh:1vh;--vw:1vw}
 body>*{--it:calc(env(safe-area-inset-top,0px)/var(--z));--ir:calc(env(safe-area-inset-right,0px)/var(--z));--ib:calc(env(safe-area-inset-bottom,0px)/var(--z));--il:calc(env(safe-area-inset-left,0px)/var(--z))}
 #gl,#touch,#loading{--z:1;--vh:var(--ph,1vh);--vw:var(--pw,1vw)}
+/* v52: fingers may scroll lists but never magnify the page; html.zm = page is magnified anyway, let two fingers undo it */
+*{touch-action:pan-x pan-y}html,body{-webkit-touch-callout:none}html.zm,html.zm *{touch-action:pinch-zoom pan-x pan-y!important}
 html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </style>
 <script>
@@ -640,6 +642,18 @@ const UIFIT=(()=>{const D=document.documentElement,st=document.createElement('st
  F.inset=()=>{const p=document.createElement('div');p.style.cssText='position:fixed;zoom:1;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';document.getElementById('touch').appendChild(p);const c=getComputedStyle(p),r=['Top','Right','Bottom','Left'].map(k=>parseFloat(c['padding'+k])||0);p.remove();return r};
  const re=()=>{F.kv=0;F.run()};F.run();addEventListener('resize',re);addEventListener('orientationchange',()=>{re();setTimeout(()=>dispatchEvent(new Event('resize')),350)});addEventListener('pageshow',re);
  return F})();
+// v52: the page must never stay magnified or scrolled away
+(()=>{const D=document,R=D.documentElement,V=window.visualViewport,big=()=>!!V&&V.scale>1.02,no={passive:false,capture:true};let was=false,tm=0;
+ for(const ev of['gesturestart','gesturechange','gestureend'])D.addEventListener(ev,e=>{if(!big())e.preventDefault()},no);
+ D.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.cancelable&&!big())e.preventDefault()},no);
+ D.addEventListener('touchstart',e=>{if(e.cancelable&&!big()&&e.target.closest&&e.target.closest('#touch'))e.preventDefault()},no);   // no double-tap zoom, no text loupe
+ const typing=()=>/^(TEXTAREA|INPUT)$/.test((D.activeElement||{}).tagName||'');
+ const home=()=>{if((scrollX||scrollY)&&!typing()&&!big())scrollTo(0,0)};
+ const unzoom=()=>{const m=D.querySelector('meta[name=viewport]');if(!m)return;const c=m.content;m.content=c.replace('initial-scale=1','initial-scale=1,minimum-scale=1')+',shrink-to-fit=no';setTimeout(()=>{m.content=c},60)};
+ const chk=()=>{const b=big();R.classList.toggle('zm',b);if(b&&!was){clearTimeout(tm);tm=setTimeout(()=>{if(big())unzoom()},250)}if(!b){home();if(was)dispatchEvent(new Event('resize'))}was=b};
+ if(V){V.addEventListener('resize',chk);V.addEventListener('scroll',home)}
+ addEventListener('scroll',home,{passive:true});D.addEventListener('focusout',()=>setTimeout(home,80));addEventListener('pageshow',()=>setTimeout(chk,300));
+})();
 </script>
 </head>
 <body>
